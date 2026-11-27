@@ -1,0 +1,10 @@
+# Build output
+.build/
+.swiftpm/
+*.app
+
+# Generated from Icon/make_icon.swift by Icon/make_icns.sh
+Icon/AppIcon.icns
+Icon/*.iconset/
+
+.DS_Store

@@ -74,6 +74,11 @@ enum PanelTab: Int, CaseIterable {
     var icon: String { ["chart.bar.fill", "laptopcomputer.and.iphone", "waveform.path.ecg", "slider.horizontal.3"][rawValue] }
 }
 
+/// Orange that stays readable as text: system orange in dark mode, a darker amber in light mode.
+func warnColor(_ scheme: ColorScheme) -> Color {
+    scheme == .dark ? .orange : Color(red: 0.70, green: 0.31, blue: 0.0)
+}
+
 private let spring = Animation.spring(response: 0.32, dampingFraction: 0.72)
 
 // MARK: - Motion helpers
@@ -305,9 +310,7 @@ struct StatusHeader: View {
     var subtitle: String {
         if let d = m.status.detail { return d }
         guard let n = m.network else { return "Looking for a network…" }
-        var s = "\(m.ssid ?? "Wi‑Fi") · \(n.ipString)"
-        if let r = m.routerMs { s += String(format: " · router %.0f ms", r) }
-        return s
+        return "\(m.ssid ?? "Wi‑Fi") · \(n.ipString)"
     }
 }
 
@@ -331,6 +334,7 @@ struct MetricsRow: View {
 }
 
 struct Chip: View {
+    @Environment(\.colorScheme) private var scheme
     let label: String
     let value: String?
     let unit: String
@@ -342,7 +346,7 @@ struct Chip: View {
             Text(label.uppercased()).font(.system(size: 9, weight: .medium)).tracking(0.3).foregroundStyle(.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(value ?? "—").font(.system(size: 14, weight: .semibold, design: .rounded)).monospacedDigit()
-                    .foregroundStyle(warn ? Color.orange : Color.primary)
+                    .foregroundStyle(warn ? warnColor(scheme) : Color.primary)
                     .contentTransitionNumeric()
                 Text(unit).font(.system(size: 9)).foregroundStyle(.secondary)
             }
@@ -418,7 +422,9 @@ struct TabBar: View {
                     ForEach(PanelTab.allCases, id: \.self) { t in
                         Button { withAnimation(spring) { ui.tab = t } } label: {
                             HStack(spacing: 3) {
-                                Image(systemName: t.icon).font(.system(size: 9, weight: .semibold))
+                                if !(t == .devices && m.untrustedOnline > 0) {
+                                    Image(systemName: t.icon).font(.system(size: 9, weight: .semibold))
+                                }
                                 Text(t.title).font(.system(size: 10.5, weight: .medium))
                                 if t == .devices && m.untrustedOnline > 0 {
                                     Text("\(m.untrustedOnline)")
@@ -450,6 +456,7 @@ struct TabBar: View {
 
 struct OverviewTab: View {
     @EnvironmentObject var m: Monitor
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         VStack(spacing: 0) {
             if case .offline(let reason) = m.status {
@@ -473,10 +480,10 @@ struct OverviewTab: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing)))
                     Text(String(format: "%.1f Mbps", m.liveMbps)).monospacedDigit().contentTransitionNumeric()
                 } else if m.speedTestFailed {
-                    Text("failed · tap Speed test").foregroundStyle(.orange)
+                    Text("failed · tap Speed test").foregroundStyle(warnColor(scheme))
                 } else if let mbps = m.downloadMbps, let at = m.lastSpeedTest {
                     Text(String(format: "%.1f Mbps", mbps)).monospacedDigit()
-                        .foregroundStyle(mbps < m.slowMbps ? Color.orange : Color.primary)
+                        .foregroundStyle(mbps < m.slowMbps ? warnColor(scheme) : Color.primary)
                     Text("· \(ago(at))").foregroundStyle(.secondary)
                 } else {
                     Text("not run yet").foregroundStyle(.secondary)
@@ -551,6 +558,7 @@ func shortAgo(_ d: Date) -> String {
 
 struct DevicesTab: View {
     @EnvironmentObject var m: Monitor
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var ui: PanelUI
 
     var body: some View {
@@ -567,7 +575,7 @@ struct DevicesTab: View {
                     if m.untrustedOnline > 0 {
                         HStack {
                             Text("\(m.untrustedOnline) device\(m.untrustedOnline == 1 ? "" : "s") you haven’t approved")
-                                .font(.system(size: 11)).foregroundStyle(.orange)
+                                .font(.system(size: 11)).foregroundStyle(warnColor(scheme))
                             Spacer()
                             Button("Trust") { m.trustAll() }
                                 .buttonStyle(HoverButtonStyle(radius: 5, fill: Color.orange.opacity(0.25)))

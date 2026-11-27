@@ -64,3 +64,7 @@ Sources/WifiAdmin/
 Icon/                 app icon source (make_icon.swift) and packer (make_icns.sh)
 build.sh              builds the .app bundle
 ```
+
+## License
+
+MIT — see [LICENSE](LICENSE).

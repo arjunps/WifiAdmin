@@ -24,7 +24,7 @@ struct Device: Codable, Identifiable, Hashable {
 struct LogEvent: Identifiable {
     enum Kind { case info, good, warn, bad }
     let id = UUID()
-    let date = Date()
+    var date = Date()
     let kind: Kind
     let text: String
 }
@@ -127,7 +127,9 @@ final class Monitor: ObservableObject {
         return dir.appendingPathComponent("devices.json")
     }()
 
-    init() {
+    /// `live: false` builds an idle monitor (no checks, no saved data) for demo snapshots.
+    init(live: Bool = true) {
+        guard live else { return }
         loadDevices()
         Task { vendors = await Task.detached(priority: .utility) { await VendorDB.load() }.value }
         Notifier.shared.requestPermission()

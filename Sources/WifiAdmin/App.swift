@@ -4,7 +4,7 @@ import ServiceManagement
 @main
 struct WifiAdminApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
-    @StateObject private var monitor = Monitor()
+    @StateObject private var monitor = Monitor(live: !Snapshot.requested)
 
     var body: some Scene {
         MenuBarExtra {
@@ -19,6 +19,11 @@ struct WifiAdminApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory) // menu bar only, no Dock icon
+        if let dir = Snapshot.outputDir {
+            Snapshot.render(to: dir)
+            NSApp.terminate(nil)
+            return
+        }
         // First run: start at login (can be turned off in Settings).
         if !UserDefaults.standard.bool(forKey: "didSetupLoginItem") {
             UserDefaults.standard.set(true, forKey: "didSetupLoginItem")
@@ -89,6 +94,23 @@ extension EnvironmentValues {
     var panelVisible: Bool {
         get { self[PanelVisibleKey.self] }
         set { self[PanelVisibleKey.self] = newValue }
+    }
+}
+
+/// Snapshots can't draw scroll views, so they lay lists out flat.
+private struct StaticLayoutKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var staticLayout: Bool {
+        get { self[StaticLayoutKey.self] }
+        set { self[StaticLayoutKey.self] = newValue }
+    }
+}
+
+struct Scrolling<Content: View>: View {
+    @ViewBuilder let content: Content
+    @Environment(\.staticLayout) private var flat
+    var body: some View {
+        if flat { content } else { ScrollView { content }.scrollIndicators(.never) }
     }
 }
 
@@ -198,7 +220,13 @@ struct NewTag: View {
 
 struct PanelView: View {
     @EnvironmentObject var m: Monitor
-    @StateObject private var ui = PanelUI()
+    @StateObject private var ui: PanelUI
+
+    init(initialTab: PanelTab = .overview) {
+        let ui = PanelUI()
+        ui.tab = initialTab
+        _ui = StateObject(wrappedValue: ui)
+    }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -570,7 +598,7 @@ struct DevicesTab: View {
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
+            Scrolling {
                 LazyVStack(spacing: 0) {
                     if m.untrustedOnline > 0 {
                         HStack {
@@ -594,13 +622,13 @@ struct DevicesTab: View {
                     }
                 }
             }
-            .scrollIndicators(.never)
         }
     }
 }
 
 struct DeviceRow: View {
     @EnvironmentObject var m: Monitor
+    @Environment(\.staticLayout) private var flat
     let d: Device
     let onRename: () -> Void
 
@@ -658,6 +686,10 @@ struct DeviceRow: View {
                     .animation(.easeOut(duration: 0.25), value: meta)
             }
             Spacer(minLength: 0)
+            if flat {
+                Image(systemName: "ellipsis").font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary).padding(.trailing, 4)
+            } else {
             Menu {
                 Button("Rename…", action: onRename)
                 Button(d.trusted ? "Mark as unknown" : "Trust this device") {
@@ -674,6 +706,7 @@ struct DeviceRow: View {
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .foregroundStyle(.secondary)
             .accessibilityLabel("Device options")
+            }
         }
         .help("\(d.mac)\(vendor.map { " · " + $0 } ?? "")")
     }
@@ -704,7 +737,7 @@ struct RenameSheet: View {
 struct ActivityTab: View {
     @EnvironmentObject var m: Monitor
     var body: some View {
-        ScrollView {
+        Scrolling {
             LazyVStack(spacing: 0) {
                 ForEach(Array(m.events.enumerated()), id: \.element.id) { i, e in
                     HoverRow {
@@ -718,7 +751,6 @@ struct ActivityTab: View {
                 }
             }
         }
-        .scrollIndicators(.never)
         .animation(spring, value: m.events.first?.id)
     }
     func color(_ k: LogEvent.Kind) -> Color {
@@ -740,7 +772,7 @@ struct SettingsTab: View {
     @StateObject private var login = LoginItemModel()
 
     var body: some View {
-        ScrollView {
+        Scrolling {
             VStack(spacing: 0) {
                 SectionLabel("General")
                 SwitchRow("Open at login", isOn: Binding(get: { login.on }, set: { login.toggle($0) }))
@@ -758,7 +790,6 @@ struct SettingsTab: View {
             }
             .appearIn()
         }
-        .scrollIndicators(.never)
     }
 }
 

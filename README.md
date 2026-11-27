@@ -9,6 +9,11 @@ A small macOS menu bar app that watches your Wi‑Fi network and tells you when:
 - **the internet comes back**, and how long it was down
 - **the internet is really slow** (download below a limit, or latency above one)
 
+<p align="center">
+  <img src="docs/overview-dark.png" width="360" alt="Wifi Admin panel, Overview tab, dark mode">
+  <img src="docs/devices-light.png" width="360" alt="Wifi Admin panel, Devices tab with vendor names, light mode">
+</p>
+
 The menu bar panel shows live latency, download speed, router response time, every device on the
 network, an activity log and settings, in a compact animated layout that follows the system's light
 or dark appearance.
@@ -52,6 +57,15 @@ Everything stays on your Mac, in `~/Library/Application Support/WifiAdmin/`:
 - `devices.json` — devices seen, with your names and trusted flags
 - `oui.csv` — cached IEEE vendor list
 
+## Screenshots
+
+The images above use made-up sample data. To regenerate them after changing the UI:
+
+```bash
+swift build -c release
+.build/release/WifiAdmin --snapshot docs/shots
+```
+
 ## Project layout
 
 ```
@@ -61,6 +75,7 @@ Sources/WifiAdmin/
   NetworkTools.swift  network info, ARP scan, ping, speed test
   Vendors.swift       MAC address → manufacturer lookup
   Notifier.swift      macOS notifications
+  Snapshot.swift      --snapshot mode: renders the panel with sample data for docs
 Icon/                 app icon source (make_icon.swift) and packer (make_icns.sh)
 build.sh              builds the .app bundle
 ```
